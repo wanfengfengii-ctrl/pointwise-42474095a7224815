@@ -1,7 +1,7 @@
 class Problem(Exception):
-    def __init__(self, status, code, **details):
+    def __init__(self, status_code, code, **details):
         super().__init__(code)
-        self.status = status
+        self.status = status_code
         self.body = {'error': code, **details}
 
 

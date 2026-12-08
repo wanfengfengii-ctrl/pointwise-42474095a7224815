@@ -6,6 +6,7 @@ from app.mount.occupancy import release_current_mount
 from app.mount.receipts import (
     MountOperationReceipt, matches_mount_request, read_mount_receipt, store_mount_receipt,
 )
+from app.mount.scans import interrupt_scans_for_mount
 
 
 @dataclass(frozen=True)
@@ -44,6 +45,7 @@ def remove_mount(db, mount_id, payload):
     frame_id, clamp_id = installation.frame_id, installation.clamp_id
     if not release_current_mount(db, frame_id, clamp_id, mount_id):
         raise Problem(409, 'mount_no_longer_current', mount_id=mount_id)
+    interrupt_scans_for_mount(db, mount_id)
     removal = RemovalRecord(mount_id, frame_id, clamp_id, request_id)
     receipt = MountOperationReceipt('remove', request_id, parameters, mount_id)
     db.execute('INSERT INTO removals VALUES (?, ?, ?, ?)', astuple(removal))

@@ -12,6 +12,7 @@ from app.dispatch.checklists import read_checklist
 from app.dispatch.closeout import read_closeouts
 from app.dispatch.issues import initialize_dispatch, issue_checklist
 from app.display.history import get_handover
+from app.display.manifest import manifest_response
 from app.display.signoff import initialize_handover, sign_handover
 from app.layout.drafts import initialize_layout, plan_layout, read_draft
 from app.layout.releases import layout_response, read_release
@@ -23,6 +24,9 @@ from app.mount.install import create_installation_schema, install_piece, read_in
 from app.mount.occupancy import create_occupancy_schema
 from app.mount.receipts import create_mount_receipt_schema
 from app.mount.removal import create_removal_schema, read_removal, remove_mount
+from app.mount.scans import (
+    create_scan_schema, end_scan, open_scan, read_scan, scan_response,
+)
 
 
 SAMPLE_PATH = Path(__file__).resolve().parents[2] / 'data' / 'inventory.json'
@@ -47,6 +51,7 @@ def initialize_database(path, *, samples=False):
         create_occupancy_schema(db)
         create_removal_schema(db)
         create_mount_receipt_schema(db)
+        create_scan_schema(db)
         initialize_handover(db)
         if samples:
             load_sample_inventory(db, entries)
@@ -119,6 +124,10 @@ class ExhibitRequestHandler(BaseHTTPRequestHandler):
                 return install_piece(db, payload)
             case ('mounts', mount_id, 'remove'):
                 return remove_mount(db, mount_id, payload)
+            case ('seam-scans',):
+                return open_scan(db, payload)
+            case ('seam-scans', scan_id, 'end'):
+                return end_scan(db, scan_id, payload)
             case ('handovers',):
                 return sign_handover(db, payload)
             case _:
@@ -149,7 +158,10 @@ class ExhibitRequestHandler(BaseHTTPRequestHandler):
             case ('mounts', mount_id, 'removal'):
                 return asdict(_known(read_removal(db, mount_id), 'unknown_removal', mount_id=mount_id))
             case ('handovers', handover_id):
-                return asdict(get_handover(db, handover_id))
+                return manifest_response(_known(get_handover(db, handover_id),
+                                                'unknown_handover', handover_id=handover_id))
+            case ('seam-scans', scan_id):
+                return scan_response(_known(read_scan(db, scan_id), 'unknown_scan', scan_id=scan_id))
             case _:
                 raise Problem(404, 'unknown_route')
 

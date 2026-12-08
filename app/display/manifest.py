@@ -24,6 +24,8 @@ class HandoverManifest:
     frame_id: str
     claimant: str
     lines: tuple[ManifestLine, ...]
+    scan_id: str | None = None
+    sample_id: str | None = None
 
 
 def create_manifest_schema(db):
@@ -34,15 +36,26 @@ def create_manifest_schema(db):
     )''')
 
 
-def build_manifest(db, operation_id, checklist, readiness: ReadinessResult):
+def build_manifest(db, operation_id, checklist, readiness: ReadinessResult, *, scan=None):
     lines = tuple(
         ManifestLine(actual.piece_id, actual.clamp_id, actual.actual_face, actual.mount_id,
                      actual.request_id, planned.start_mm, planned.end_mm)
         for planned, actual in zip(checklist.lines, readiness.verified, strict=True)
     )
     serial = db.execute('SELECT COALESCE(MAX(rowid), 0) + 1 FROM handover_manifests').fetchone()[0]
+    scan_id = scan.scan_id if scan is not None else None
+    sample_id = scan.sample_id if scan is not None else None
     return HandoverManifest(f'H-{serial}', operation_id, checklist.checklist_id,
-                            checklist.release_id, checklist.frame_id, checklist.claimant, lines)
+                            checklist.release_id, checklist.frame_id, checklist.claimant, lines,
+                            scan_id, sample_id)
+
+
+def manifest_response(manifest):
+    result = asdict(manifest)
+    for field in ('scan_id', 'sample_id'):
+        if result[field] is None:
+            del result[field]
+    return result
 
 
 def store_manifest(db, manifest):

@@ -66,6 +66,16 @@ python3 -B -m tests.test_workflow
 
 同号同参复领原件，改参返回 409。`GET /handovers/{id}` 按原号读取签发快照。`GET /checklists/{id}/closeouts` 返回签交核销记录。签交后的原清单仍能复领、卸框和重装。
 
+### 6. 整缝扫样
+
+`POST /seam-scans` 接收 `checklist_id`、`request_id`。固定清单须恰为两片且均按该单在位，响应含 `scan_id`、`checklist_id` 和按清单顺序排列的原实装 `mount_ids`。两片未齐、清单片数不为两片或同一展框已有尚未报完的扫描返回 409。
+
+`POST /seam-scans/{scan_id}/end` 接收 `request_id`、`sample_id`，完扫回报 `status` 为 `valid` 或 `interrupted`，并带 `sample_id`。`GET /seam-scans/{scan_id}` 读取状态：`scanning` 未完扫且未中断，`valid` 为有效完扫，`interrupted` 为扫样已失格；已报完扫时同时返回 `sample_id`。
+
+本工程公布的口径为**通行口径**：扫描期间可以正常卸夹，但任一原实装首次成功卸下即令该次扫样永久失格，即使随后以原面夹回原位也仍为 `interrupted`。完扫后才开始的卸夹或重装不改变既有完扫结果，其他夹位的装卸照常。
+
+`POST /handovers` 可带 `scan_id`。只有同一清单的有效完扫才确立签交资格：尚未完扫且未中断返回 202，已中断或扫样与清单不符返回 409，均不签发也不核销。有效完扫按开扫时的两条原实装签发并核销，即使布片此后已卸下或重装。成功开扫、完扫和扫样签交均按原请求号同参复领原件；扫样签交的同参判断包含有无 `scan_id` 及其值。普通签交不带扫样字段，行为不变。
+
 ## 状态和业务回归
 
 素材、铺面、布置单、实装和交展各自保存所属事实。请求在 SQLite 事务内校验并提交。已签交的快照保留签发原件，现场人员从当前占位查询现况。
@@ -75,4 +85,5 @@ python3 -B -m tests.test_workflow
 - `tests/test_dispatch.py` 覆盖禁止草稿领单、旧冻版定位与同号复领。
 - `tests/test_mount.py` 覆盖申报核对、跨单夹位冲突、旧实装保护以及首执和当前事实的区别。
 - `tests/test_handover.py` 覆盖缺片、异单实装、卸后再装、核销和重开后复领。
+- `tests/test_scan.py` 覆盖开扫条件、同框独占、通行口径的永久失格、202/409 不签交、原实装签交及同号复领。
 - `tests/test_workflow.py` 串联同一展样，用独立手算片区和各次实际装框响应核对签交及后续读回。
